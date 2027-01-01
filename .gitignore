@@ -1,0 +1,14 @@
+.DS_Store
+build/
+dist/
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcarchive
+*.xcresult
+*.dmg
+
+# App Store Connect keys: never in the repo
+*.p8

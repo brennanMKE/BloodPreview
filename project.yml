@@ -1,0 +1,64 @@
+name: BloodPreview
+options:
+  bundleIdPrefix: com.brennanmke
+  deploymentTarget:
+    macOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  BloodPreview:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - target: BloodQuickLook
+    settings:
+      base:
+        PRODUCT_NAME: Blood Preview
+        PRODUCT_MODULE_NAME: BloodPreviewApp
+        PRODUCT_BUNDLE_IDENTIFIER: com.brennanmke.BloodPreview
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/App.entitlements
+  BloodQuickLook:
+    type: app-extension
+    platform: macOS
+    sources:
+      - Extension
+      - Highlighter
+      - path: Grammar/blood.tmLanguage.json
+        buildPhase: resources
+      - path: Grammar/blood-grammar-LICENSE.txt
+        buildPhase: resources
+      - path: LICENSE
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.brennanmke.BloodPreview.QuickLook
+        INFOPLIST_FILE: Extension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Extension/Extension.entitlements
+  BloodHighlighterTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+      - Highlighter
+      - path: Grammar/blood.tmLanguage.json
+        buildPhase: resources
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.brennanmke.BloodPreview.Tests
+schemes:
+  BloodPreview:
+    build:
+      targets:
+        BloodPreview: all
+    test:
+      targets: [BloodHighlighterTests]
