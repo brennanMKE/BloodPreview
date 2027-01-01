@@ -67,7 +67,7 @@ struct HighlighterTests {
             #expect(tokens.map(\.text).joined() == text, "\(file.path)")
             print("SAMPLE \(file.lastPathComponent) \(data.count) bytes, \(tokens.count) tokens, \(time)")
             if let output = environment["BLOOD_OUTPUT"] {
-                try PreviewPage.html(for: data).write(
+                try PreviewPage(source: data, title: file.lastPathComponent, settings: Settings()).html.write(
                     toFile: "\(output)/\(file.lastPathComponent).html", atomically: true, encoding: .utf8)
             }
         }

@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "2"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
     DEVELOPMENT_TEAM: ""
@@ -16,7 +16,15 @@ targets:
   BloodPreview:
     type: application
     platform: macOS
-    sources: [App]
+    sources:
+      - App
+      - Shared
+      - path: Grammar/blood.tmLanguage.json
+        buildPhase: resources
+      - path: Grammar/blood-grammar-LICENSE.txt
+        buildPhase: resources
+      - path: LICENSE
+        buildPhase: resources
     dependencies:
       - target: BloodQuickLook
     settings:
@@ -25,13 +33,13 @@ targets:
         PRODUCT_MODULE_NAME: BloodPreviewApp
         PRODUCT_BUNDLE_IDENTIFIER: com.brennanmke.BloodPreview
         INFOPLIST_FILE: App/Info.plist
-        CODE_SIGN_ENTITLEMENTS: App/App.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   BloodQuickLook:
     type: app-extension
     platform: macOS
     sources:
       - Extension
-      - Highlighter
+      - Shared
       - path: Grammar/blood.tmLanguage.json
         buildPhase: resources
       - path: Grammar/blood-grammar-LICENSE.txt
@@ -48,7 +56,7 @@ targets:
     platform: macOS
     sources:
       - Tests
-      - Highlighter
+      - Shared
       - path: Grammar/blood.tmLanguage.json
         buildPhase: resources
     settings:

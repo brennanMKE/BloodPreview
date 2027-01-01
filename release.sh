@@ -36,7 +36,7 @@ find_identity() {
 # The time limit ends a codesign that waits for a Keychain answer nobody gives.
 sign() {
     perl -e 'alarm shift; exec @ARGV or die' 180 \
-        codesign --force --sign "$identity" --options runtime --timestamp --entitlements "$2" "$1" \
+        codesign --force --sign "$identity" --options runtime --timestamp "${@:2}" "$1" \
         || fail "signing failed or timed out: $1. Don't retry before you know why."
 }
 
@@ -48,7 +48,10 @@ check_signature() {
     [[ $details == *"TeamIdentifier=$team"* ]] || fail "wrong team: $1"
     [[ $details == *$'\n'"Timestamp="* ]] || fail "no secure timestamp: $1"
     [[ $details == *"flags="*"runtime"* ]] || fail "no hardened runtime: $1"
-    [[ $entitlements == *"com.apple.security.app-sandbox"* ]] || fail "no sandbox entitlement: $1"
+    if [[ $1 == *.appex ]]; then
+        [[ $entitlements == *"com.apple.security.app-sandbox"* && $entitlements == *"shared-preference"* ]] \
+            || fail "the extension's entitlements are missing"
+    fi
     [[ $entitlements != *"get-task-allow"* ]] || fail "debug entitlement present: $1"
     print -r -- "Signature is correct: ${1:t}"
 }
@@ -63,8 +66,8 @@ sign)
         -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData \
         -archivePath build/release.xcarchive archive
     ditto "build/release.xcarchive/Products/Applications/Blood Preview.app" "$app"
-    sign "$appex" Extension/Extension.entitlements
-    sign "$app" App/App.entitlements
+    sign "$appex" --entitlements Extension/Extension.entitlements
+    sign "$app"
     check_signature "$appex"
     check_signature "$app"
     codesign --verify --deep --strict "$app"

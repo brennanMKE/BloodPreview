@@ -42,20 +42,34 @@ final class Highlighter {
         return try Highlighter(grammar: JSONDecoder().decode(Grammar.self, from: Data(contentsOf: url)))
     }
 
-    func html(for source: String) throws -> String {
-        var html = ""
-        for token in try tokens(in: source) {
-            let text = token.text
-                .replacingOccurrences(of: "&", with: "&amp;")
-                .replacingOccurrences(of: "<", with: "&lt;")
-                .replacingOccurrences(of: ">", with: "&gt;")
-            if let style = token.style {
-                html += "<span class=\"\(style)\">\(text)</span>"
-            } else {
-                html += text
-            }
+    /// With `linesInBlocks`, each line is a `div` of its own, which the page numbers.
+    func html(for source: String, linesInBlocks: Bool = false) throws -> String {
+        func span(_ text: Substring, _ style: String?) -> String {
+            let escaped = Self.escape(String(text))
+            return style.map { "<span class=\"\($0)\">\(escaped)</span>" } ?? escaped
         }
-        return html
+        let tokens = try tokens(in: source)
+        guard linesInBlocks else { return tokens.map { span($0.text[...], $0.style) }.joined() }
+
+        var html = ""
+        var line = ""
+        for token in tokens {
+            var rest = token.text[...]
+            while let end = rest.firstIndex(of: "\n") {
+                let next = rest.index(after: end)
+                html += "<div class=\"line\">\(line)\(span(rest[..<next], token.style))</div>"
+                line = ""
+                rest = rest[next...]
+            }
+            if !rest.isEmpty { line += span(rest, token.style) }
+        }
+        return line.isEmpty ? html : html + "<div class=\"line\">\(line)</div>"
+    }
+
+    static func escape(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
     }
 
     func tokens(in source: String) throws -> [(text: String, style: String?)] {

@@ -1,19 +1,35 @@
+![Blood Preview: Quick Look for Blood source files](Artwork/banner.png)
+
 # Blood Preview
 
 Quick Look previews with syntax coloring for [Blood](https://blood-lang.org) source files (`.blood`) on macOS 15 or later.
+Select a file in Finder and press Space.
+
+Open the app to choose how the previews look:
+
+- Six themes, each with light and dark colors: Platelets (red and white), Plasma (gold), Hemerythrin (violet),
+  Hemocyanin (blue), Biliverdin (green) and O Negative (high contrast)
+- A custom theme with your own colors
+- Match the system's appearance, or always use light or dark
+- Text size, line numbers and line wrapping
+
+The window shows the result as you change it. Open or drop a `.blood` file there to see your own code, and use
+File > Export as HTML to save it as a web page with its colors.
+
+## Install
 
 ```sh
 ./build.sh install
 ```
 
-Then select a `.blood` file in Finder and press Space. If the preview is still plain, open
-Blood Preview once, run
-`qlmanage -r; killall Finder`, and check that Blood Preview is on in System Settings >
-General > Login Items & Extensions > Quick Look.
+If the preview is plain, open Blood Preview once, run `qlmanage -r; killall Finder`, and check that Blood Preview is on
+in System Settings > General > Login Items & Extensions > Quick Look (also in the app's Help menu).
 
-- `App/` is the host app. Its `Info.plist` declares the file type `org.blood-lang.source`.
+## Source
+
+- `App/` is the app with the settings and the live preview. Its `Info.plist` declares the file type `org.blood-lang.source`.
 - `Extension/` is the Quick Look extension.
-- `Highlighter/` turns source into HTML. The colors are in `PreviewPage.swift`.
+- `Shared/` turns source into HTML and holds the settings. The themes are in `Theme.swift`.
 - `Grammar/` holds Blood's official TextMate grammar (MIT), from `editors/textmate` in
   [anomalyco/blood](https://github.com/anomalyco/blood). Replace the file to update it.
 - `project.yml` is the source of the Xcode project. After a change, run `xcodegen`.
