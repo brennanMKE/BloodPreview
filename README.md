@@ -18,9 +18,8 @@ File > Export as HTML to save it as a web page with its colors.
 
 ## Install
 
-```sh
-./build.sh install
-```
+Download the DMG from the [latest release](https://github.com/brennanMKE/BloodPreview/releases/latest), drag Blood Preview
+to Applications and open it once. To build it yourself, run `./build.sh install`.
 
 If the preview is plain, open Blood Preview once, run `qlmanage -r; killall Finder`, and check that Blood Preview is on
 in System Settings > General > Login Items & Extensions > Quick Look (also in the app's Help menu).
@@ -41,10 +40,11 @@ in System Settings > General > Login Items & Extensions > Quick Look (also in th
 ```sh
 ./release.sh sign       # archive, sign with the Developer ID certificate, check; uploads nothing
 ./release.sh notarize   # upload to Apple, staple, check; writes dist/BloodPreview-<version>.zip
+./release.sh dmg        # make the DMG, sign it, upload it to Apple, staple, check
 ```
 
-macOS may ask for access to the signing key, so keep the screen unlocked. If `notarize` is
-interrupted, run it again: it continues with the same upload.
+macOS may ask for access to the signing key, so keep the screen unlocked. If `notarize` or
+`dmg` is interrupted, run it again: it continues with the same upload.
 
 ## License
 

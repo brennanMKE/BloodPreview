@@ -1,6 +1,7 @@
 #!/bin/zsh
 # ./release.sh sign       archive, sign with Developer ID and check; uploads nothing
 # ./release.sh notarize   upload the signed app once, staple it, check it and zip it
+# ./release.sh dmg        make a disk image of that app, then sign, upload, staple and check it
 #
 # It never creates, changes or downloads certificates or profiles.
 set -euo pipefail
@@ -20,7 +21,6 @@ auth=(--key "$key_path" --key-id "$key_id" --issuer "$issuer")
 app="dist/Blood Preview.app"
 appex="$app/Contents/PlugIns/BloodQuickLook.appex"
 upload=dist/upload.zip
-submission=dist/submission-id
 
 fail() { print -u2 -r -- "error: $1"; exit 1 }
 
@@ -56,6 +56,34 @@ check_signature() {
     print -r -- "Signature is correct: ${1:t}"
 }
 
+# Uploads a file once. The id is kept, so that running this again continues with the same upload.
+notarize() {
+    local file=$1 submission=$2 result id state
+    [[ -r $key_path ]] || fail "can't read the notary key file: $key_path"
+    if [[ ! -s $submission ]]; then
+        # Before the upload, so that an interrupted one is never repeated unnoticed.
+        [[ ! -e $submission ]] || fail "an upload was started but its id is unknown; see: xcrun notarytool history"
+        : > "$submission"
+        result=$(xcrun notarytool submit "$file" "${auth[@]}" --output-format json) \
+            || fail "upload failed; check: xcrun notarytool history. $result"
+        print -r -- "$result" | plutil -extract id raw -o - - > "$submission"
+    fi
+    id=$(<"$submission")
+    print "Submission $id"
+    xcrun notarytool wait "$id" "${auth[@]}" --timeout 30m || true
+    state=$(xcrun notarytool info "$id" "${auth[@]}" --output-format json | plutil -extract status raw -o - -)
+    if [[ $state != Accepted ]]; then
+        [[ $state == "In Progress" ]] || xcrun notarytool log "$id" "${auth[@]}" || true
+        fail "the status is $state"
+    fi
+}
+
+check_gatekeeper() {
+    local verdict
+    verdict=$(spctl -a -vv "${@:2}" "$1" 2>&1) || fail "Gatekeeper: $verdict"
+    [[ $verdict == *"source=Notarized Developer ID"* ]] || fail "Gatekeeper: $verdict"
+}
+
 case "${1:-}" in
 sign)
     identity=$(find_identity)
@@ -76,33 +104,40 @@ sign)
     ;;
 notarize)
     [[ -f $upload ]] || fail "run ./release.sh sign first"
-    [[ -r $key_path ]] || fail "can't read the notary key file: $key_path"
-    if [[ ! -s $submission ]]; then
-        # Before the upload, so that an interrupted one is never repeated unnoticed.
-        [[ ! -e $submission ]] || fail "an upload was started but its id is unknown; see: xcrun notarytool history"
-        : > "$submission"
-        result=$(xcrun notarytool submit "$upload" "${auth[@]}" --output-format json) \
-            || fail "upload failed; check: xcrun notarytool history. $result"
-        print -r -- "$result" | plutil -extract id raw -o - - > "$submission"
-    fi
-    id=$(<"$submission")
-    print "Submission $id"
-    xcrun notarytool wait "$id" "${auth[@]}" --timeout 30m || true
-    state=$(xcrun notarytool info "$id" "${auth[@]}" --output-format json | plutil -extract status raw -o - -)
-    if [[ $state != Accepted ]]; then
-        [[ $state == "In Progress" ]] || xcrun notarytool log "$id" "${auth[@]}" || true
-        fail "the status is $state"
-    fi
+    notarize "$upload" dist/submission-id-app
     xcrun stapler staple "$app"
     xcrun stapler validate "$app"
-    verdict=$(spctl -a -t exec -vv "$app" 2>&1)
-    [[ $verdict == *"source=Notarized Developer ID"* ]] || fail "Gatekeeper: $verdict"
+    check_gatekeeper "$app" -t exec
     version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
-    ditto -c -k --sequesterRsrc --keepParent "$app" "dist/BloodPreview-$version.zip"
-    print "Notarized dist/BloodPreview-$version.zip"
+    zip="dist/BloodPreview-$version.zip"
+    rm -f "$zip"
+    ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
+    print "Notarized $zip"
+    ;;
+dmg)
+    xcrun stapler validate "$app" || fail "run ./release.sh notarize first"
+    version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+    dmg="dist/BloodPreview-$version.dmg"
+    # An existing image may already be uploaded, and building it again would need another upload.
+    if [[ ! -f $dmg ]]; then
+        identity=$(find_identity)
+        rm -rf dist/image dist/new.dmg
+        mkdir dist/image
+        ditto "$app" "dist/image/${app:t}"
+        ln -s /Applications dist/image/Applications
+        hdiutil create -quiet -volname "Blood Preview" -srcfolder dist/image -fs HFS+ -format UDZO dist/new.dmg
+        rm -rf dist/image
+        sign dist/new.dmg
+        mv dist/new.dmg "$dmg"
+    fi
+    notarize "$dmg" dist/submission-id-dmg
+    xcrun stapler staple "$dmg"
+    xcrun stapler validate "$dmg"
+    check_gatekeeper "$dmg" -t open --context context:primary-signature
+    print "Notarized $dmg"
     ;;
 *)
-    print -u2 "usage: $0 sign|notarize"
+    print -u2 "usage: $0 sign|notarize|dmg"
     exit 2
     ;;
 esac
